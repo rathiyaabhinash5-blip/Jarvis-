@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Hindi Assistant</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#153a58,#07111f 65%);color:#eef8ff;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:18px}
+  .panel{width:min(520px,100%);background:#0c1d2dcc;border:1px solid #2d789b;border-radius:24px;padding:24px;box-shadow:0 15px 50px #0008;text-align:center}
+  .orb{width:116px;height:116px;margin:12px auto 18px;border-radius:50%;border:2px solid #57d7ff;box-shadow:0 0 25px #20bfff,inset 0 0 24px #20bfff55;display:grid;place-items:center;color:#7de4ff;font-size:38px}
+  h1{letter-spacing:4px;margin:8px 0;color:#8be7ff}
+  p{color:#c6d9e7;line-height:1.5}
+  button{border:0;border-radius:14px;padding:14px 18px;margin:7px;font-size:16px;font-weight:bold;cursor:pointer}
+  #listen{background:#20b9e8;color:#031522}
+  #stop{background:#284154;color:white}
+  #send{background:#7de4ff;color:#041522}
+  input{width:100%;padding:14px;border-radius:12px;border:1px solid #47758b;background:#071522;color:white;font-size:16px;margin-top:12px}
+  .box{background:#071522;border:1px solid #24475b;border-radius:14px;padding:14px;text-align:left;margin-top:12px;min-height:54px;white-space:pre-wrap}
+  .small{font-size:12px;color:#9ab4c5}
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="orb">✦</div>
+  <h1>JARVIS</h1>
+  <p>आपका हिंदी वॉइस असिस्टेंट</p>
+  <button id="listen">🎙️ बोलना शुरू करें</button>
+  <button id="stop">आवाज़ बंद करें</button>
+  <div class="box" id="status">स्थिति: तैयार। माइक शुरू करने के लिए बटन दबाएँ।</div>
+  <div class="box" id="heard">आपने कहा: —</div>
+  <div class="box" id="answer">JARVIS: नमस्ते! मैं आपकी मदद के लिए तैयार हूँ।</div>
+  <input id="typed" placeholder="यहाँ अपना सवाल लिखें..." />
+  <button id="send">भेजें</button>
+  <p class="small">माइक के लिए Chrome की अनुमति दें। आवाज़ पहचानने के लिए इंटरनेट की जरूरत हो सकती है।</p>
+</div>
+<script>
+const statusBox=document.getElementById('status');
+const heardBox=document.getElementById('heard');
+const answerBox=document.getElementById('answer');
+const typed=document.getElementById('typed');
+let recognition=null;
+let listening=false;
+function speak(text){
+  if(!('speechSynthesis' in window)){answerBox.textContent='JARVIS: इस ब्राउज़र में बोलकर जवाब देने की सुविधा उपलब्ध नहीं है।';return;}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='hi-IN'; u.rate=0.95; u.pitch=1;
+  speechSynthesis.speak(u);
+  answerBox.textContent='JARVIS: '+text;
+}
+function reply(raw){
+  const q=raw.toLowerCase().trim();
+  heardBox.textContent='आपने कहा: '+raw;
+  let a='';
+  if(/नमस्ते|हेलो|हाय|hello|hi/.test(q)) a='नमस्ते! बताइए, मैं आपकी क्या मदद करूँ?';
+  else if(/समय|टाइम|बजे/.test(q)) a='अभी समय है '+new Date().toLocaleTimeString('hi-IN',{hour:'2-digit',minute:'2-digit'})+'.';
+  else if(/तारीख|आज कौन सा दिन|आज की डेट/.test(q)) a='आज '+new Date().toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' है।';
+  else if(/तुम कौन|तुम्हारा नाम|कौन हो/.test(q)) a='मेरा नाम JARVIS है। मैं आपका हिंदी वॉइस असिस्टेंट हूँ।';
+  else if(/धन्यवाद|शुक्रिया/.test(q)) a='आपका स्वागत है! और कुछ मदद चाहिए?';
+  else if(/बंद|रुको|चुप/.test(q)){stopListening();a='ठीक है, मैंने सुनना बंद कर दिया है।';}
+  else a='मैंने आपकी बात सुनी: '+raw+'. इस शुरुआती संस्करण में अभी सीमित कमांड हैं। सामान्य सवालों के जवाब देने के लिए इसे ऑनलाइन AI से जोड़ना होगा।';
+  speak(a);
+}
+function stopListening(){
+  listening=false;
+  if(recognition){try{recognition.stop()}catch(e){}}
+  statusBox.textContent='स्थिति: सुनना बंद है।';
+}
+document.getElementById('listen').onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){statusBox.textContent='इस Chrome ब्राउज़र में voice recognition उपलब्ध नहीं है। Chrome अपडेट करें और दोबारा खोलें।';return;}
+  if(listening)return;
+  recognition=new SR(); recognition.lang='hi-IN'; recognition.interimResults=false; recognition.continuous=false;
+  recognition.onstart=()=>{listening=true;statusBox.textContent='स्थिति: सुन रहा हूँ... अब बोलिए।';};
+  recognition.onresult=e=>reply(e.results[0][0].transcript);
+  recognition.onerror=e=>{statusBox.textContent='माइक/आवाज़ की समस्या: '+e.error+'. Chrome में माइक्रोफोन अनुमति जाँचें।';listening=false;};
+  recognition.onend=()=>{listening=false;if(statusBox.textContent.includes('सुन रहा'))statusBox.textContent='स्थिति: सुनना पूरा हुआ। फिर से बोलने के लिए बटन दबाएँ।';};
+  try{recognition.start()}catch(e){statusBox.textContent='माइक शुरू नहीं हो पाया। पेज दोबारा खोलें।';}
+};
+document.getElementById('stop').onclick=()=>{stopListening();speechSynthesis.cancel();};
+document.getElementById('send').onclick=()=>{const v=typed.value.trim();if(v){reply(v);typed.value='';}};
+typed.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('send').click();});
+</script>
+</body>
+</html>
